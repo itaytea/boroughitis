@@ -10,6 +10,7 @@ const EPOCH = Date.UTC(2025, 0, 1); // puzzle #1 = Jan 1 2025 UTC
 let MUNIS = [];                  // array of muni records
 let MUNI_BY_ID = new Map();      // id -> record
 let MUNI_BY_DISPLAY = new Map(); // display string -> record
+let MUNI_BY_NORM = new Map();    // normalized "name county" -> [records]
 let COUNTY_ADJ = {};             // county name -> [adjacent county names]
 let SCHEDULE = null;             // { start_date, munis: [id...] } or null
 
@@ -70,7 +71,26 @@ async function loadData() {
       : `${muni.name}, ${muni.county}`;
     muni.display = display;
     MUNI_BY_DISPLAY.set(display.toLowerCase(), muni);
+    // Index both the display form and plain "Name, County" so either spelling
+    // (with or without the type) finds the municipality.
+    for (const label of new Set([display, `${muni.name}, ${muni.county}`])) {
+      const key = normalizeGuess(label);
+      if (!MUNI_BY_NORM.has(key)) MUNI_BY_NORM.set(key, []);
+      MUNI_BY_NORM.get(key).push(muni);
+    }
   }
+}
+
+// Fold case, accents, punctuation and whitespace so "newark,  ESSEX" and
+// "Newark, Essex" compare equal.
+function normalizeGuess(text) {
+  return String(text)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/['\u2019.]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
 // ------------------------------------------------------ daily puzzle picker
@@ -415,7 +435,8 @@ function setupForm(state, answer) {
     e.preventDefault();
     if (state.done) return;
     const raw = input.value.trim();
-    const muni = MUNI_BY_DISPLAY.get(raw.toLowerCase());
+    const matches = MUNI_BY_NORM.get(normalizeGuess(raw)) || [];
+    const muni = matches.length === 1 ? matches[0] : null;
     if (!muni) {
       setNote(`Not a NJ municipality I know. Try "Newark, Essex".`);
       return;
