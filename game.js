@@ -10,6 +10,8 @@ const EPOCH = Date.UTC(2025, 0, 1); // puzzle #1 = Jan 1 2025 UTC
 let MUNIS = [];                  // array of muni records
 let MUNI_BY_ID = new Map();      // id -> record
 let MUNI_BY_DISPLAY = new Map(); // display string -> record
+let MUNI_BY_NORM = new Map();    // normalized "name county" -> [records]
+let MUNI_BY_NAME = new Map();    // normalized bare name -> [records]
 let COUNTY_ADJ = {};             // county name -> [adjacent county names]
 let SCHEDULE = null;             // { start_date, munis: [id...] } or null
 
@@ -70,7 +72,29 @@ async function loadData() {
       : `${muni.name}, ${muni.county}`;
     muni.display = display;
     MUNI_BY_DISPLAY.set(display.toLowerCase(), muni);
+    // Index both the display form and plain "Name, County" so either spelling
+    // (with or without the type) finds the municipality.
+    const nameKey = normalizeGuess(muni.name);
+    if (!MUNI_BY_NAME.has(nameKey)) MUNI_BY_NAME.set(nameKey, []);
+    MUNI_BY_NAME.get(nameKey).push(muni);
+    for (const label of new Set([display, `${muni.name}, ${muni.county}`])) {
+      const key = normalizeGuess(label);
+      if (!MUNI_BY_NORM.has(key)) MUNI_BY_NORM.set(key, []);
+      MUNI_BY_NORM.get(key).push(muni);
+    }
   }
+}
+
+// Fold case, accents, punctuation and whitespace so "newark,  ESSEX" and
+// "Newark, Essex" compare equal.
+function normalizeGuess(text) {
+  return String(text)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/['\u2019.]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
 // ------------------------------------------------------ daily puzzle picker
@@ -415,7 +439,17 @@ function setupForm(state, answer) {
     e.preventDefault();
     if (state.done) return;
     const raw = input.value.trim();
-    const muni = MUNI_BY_DISPLAY.get(raw.toLowerCase());
+    const key = normalizeGuess(raw);
+    let matches = MUNI_BY_NORM.get(key) || [];
+    // A bare name ("Newark") works when only one municipality has it.
+    if (matches.length === 0) matches = MUNI_BY_NAME.get(key) || [];
+    if (matches.length > 1) {
+      const shown = matches.slice(0, 8).map((m) => m.display).join("; ");
+      const more = matches.length > 8 ? `; and ${matches.length - 8} more` : "";
+      setNote(`More than one match. Try one of: ${shown}${more}.`);
+      return;
+    }
+    const muni = matches[0];
     if (!muni) {
       setNote(`Not a NJ municipality I know. Try "Newark, Essex".`);
       return;

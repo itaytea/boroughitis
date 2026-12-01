@@ -60,3 +60,35 @@ def test_guess_survives_reload(page: Page, site_url: str):
     expect(rows.first).to_contain_text("Newark")
 
     assert errors == [], f"console errors: {errors}"
+
+
+def _open_game(page: Page, site_url: str):
+    page.goto(site_url)
+    expect(page.locator("#howto-dialog")).to_have_attribute("open", "")
+    page.keyboard.press("Escape")
+
+
+def test_guess_input_is_normalized(page: Page, site_url: str):
+    _open_game(page, site_url)
+    rows = page.locator("#guess-grid .row:not(.empty)")
+    page.fill("#guess-input", "  NEWARK ,  essex. ")
+    page.click("#guess-btn")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("Newark")
+
+
+def test_bare_name_unique_and_ambiguous(page: Page, site_url: str):
+    _open_game(page, site_url)
+    rows = page.locator("#guess-grid .row:not(.empty)")
+
+    # Several townships share this name, so nothing is accepted.
+    page.fill("#guess-input", "Washington")
+    page.click("#guess-btn")
+    expect(rows).to_have_count(0)
+    expect(page.locator("#note")).to_contain_text("More than one match")
+    expect(page.locator("#note")).to_contain_text("Washington")
+
+    # Newark is the only municipality with that name.
+    page.fill("#guess-input", "newark")
+    page.click("#guess-btn")
+    expect(rows).to_have_count(1)
