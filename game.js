@@ -138,6 +138,9 @@ function getOrCreateToday(day, answer) {
   if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
   // Drop saved guesses whose ids are no longer in the data (e.g. after a
   // data rebuild), so rendering never sees an unknown municipality.
+  // Saves from before the `recorded` flag existed: a finished game for the
+  // current day was already counted when it finished.
+  if (s.currentDay === day && s.done && s.recorded === undefined) s.recorded = true;
   if (Array.isArray(s.guesses)) {
     const before = s.guesses.length;
     s.guesses = s.guesses.filter((id) => MUNI_BY_ID.has(id));
@@ -155,6 +158,7 @@ function getOrCreateToday(day, answer) {
     s.guesses = []; // array of muni ids
     s.done = false;
     s.won = false;
+    s.recorded = false; // set once this day's result is in the stats
     saveState(s);
   }
   return s;
@@ -162,6 +166,8 @@ function getOrCreateToday(day, answer) {
 
 function recordResult(state, won) {
   // Update lifetime stats. Distribution[i-1] = wins on guess i.
+  // Each day counts once, even if its game is somehow re-opened and finished again.
+  if (state.recorded) return state.stats;
   const stats = state.stats || {
     played: 0, wins: 0, streak: 0, maxStreak: 0,
     dist: [0, 0, 0, 0, 0, 0],
@@ -183,6 +189,7 @@ function recordResult(state, won) {
     stats.streak = 0;
   }
   state.stats = stats;
+  state.recorded = true;
   saveState(state);
   return stats;
 }
