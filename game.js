@@ -31,7 +31,7 @@ async function fetchJsonOnce(url, timeoutMs) {
 async function fetchJson(url, { timeoutMs = 8000 } = {}) {
   try {
     return await fetchJsonOnce(url, timeoutMs);
-  } catch (e) {
+  } catch {
     await new Promise(res => setTimeout(res, 500));
     try {
       return await fetchJsonOnce(url, timeoutMs);
@@ -372,7 +372,7 @@ async function renderOutline(muni) {
     const node = parseSafeSvg(svg);
     if (!node) throw new Error("outline is not valid SVG");
     box.replaceChildren(node);
-  } catch (e) {
+  } catch {
     box.innerHTML = '<span class="outline-placeholder">outline missing</span>';
   }
 }
@@ -401,15 +401,15 @@ function showEndState(state, answer) {
   } else {
     msg.textContent = `The answer was ${answer.name}, ${answer.county}.`;
   }
-  document.getElementById("guess-input").disabled = true;
-  document.getElementById("guess-btn").disabled = true;
+  /** @type {HTMLInputElement} */ (document.getElementById("guess-input")).disabled = true;
+  /** @type {HTMLButtonElement} */ (document.getElementById("guess-btn")).disabled = true;
 }
 
 // ---------------------------------------------------------- submit handling
 
 function setupForm(state, answer) {
   const form = document.getElementById("guess-form");
-  const input = document.getElementById("guess-input");
+  const input = /** @type {HTMLInputElement} */ (document.getElementById("guess-input"));
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -503,7 +503,7 @@ function setupShare(state, answer, puzzleNum) {
 
 // --------------------------------------------------------- stats + how-to
 
-function openDialog(id) { document.getElementById(id).showModal(); }
+function openDialog(id) { /** @type {HTMLDialogElement} */ (document.getElementById(id)).showModal(); }
 
 function setupDialogs(state) {
   document.getElementById("howto-btn").addEventListener("click", () => openDialog("howto-dialog"));
