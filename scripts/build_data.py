@@ -17,6 +17,7 @@ from __future__ import annotations
 import io
 import json
 import math
+import re
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -92,15 +93,23 @@ def extract_type(namelsad: str, name: str) -> str:
     return suffix
 
 
+def redact_url(text: str) -> str:
+    """Mask the value of any key= query parameter (e.g. the Census API key)."""
+    return re.sub(r"([?&]key=)[^&\s'\"]*", r"\1REDACTED", text)
+
+
 def download(url: str, cache_name: str) -> bytes:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cached = CACHE_DIR / cache_name
     if cached.exists():
         return cached.read_bytes()
-    print(f"  downloading {url}")
+    print(f"  downloading {redact_url(url)}")
     req = urllib.request.Request(url, headers={"User-Agent": "boroughitis-builder"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        data = r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = r.read()
+    except Exception as e:
+        raise RuntimeError(redact_url(f"download failed for {url}: {e}")) from None
     cached.write_bytes(data)
     return data
 
