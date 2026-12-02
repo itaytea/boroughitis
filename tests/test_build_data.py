@@ -133,3 +133,14 @@ def test_county_names_cover_21_counties():
     assert len(bd.NJ_COUNTY_NAMES) == 21
     assert all(re.fullmatch(r"\d{3}", k) for k in bd.NJ_COUNTY_NAMES)
     assert len(set(bd.NJ_COUNTY_NAMES.values())) == 21
+
+
+# --- redact_url ------------------------------------------------------------
+
+def test_redact_url_hides_key():
+    url = "https://api.census.gov/data?get=P1&for=x&key=SECRET123"
+    out = bd.redact_url(url)
+    assert "SECRET123" not in out
+    assert "key=REDACTED" in out
+    assert bd.redact_url("https://a/b?key=SECRET&x=1") == "https://a/b?key=REDACTED&x=1"
+    assert bd.redact_url("https://a/b?x=1") == "https://a/b?x=1"
