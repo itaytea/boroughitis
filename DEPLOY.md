@@ -1,7 +1,7 @@
 # Deploying Boroughitis
 
-The site is fully static (no backend, no build step), so deploy is just
-"copy these files to a web host." Cloudflare Pages is the cleanest free
+The site is fully static (no backend). A tiny stdlib-only script assembles
+the files to publish into `dist/`, and deploy is "copy `dist/` to a web host." Cloudflare Pages is the cleanest free
 option: unlimited bandwidth, fast global CDN, free custom domains, auto-
 deploys on git push.
 
@@ -35,8 +35,8 @@ git push -u origin main
 - Authorize GitHub, pick the `boroughitis` repo
 - On the build config screen:
   - **Framework preset:** None
-  - **Build command:** *(leave blank)*
-  - **Build output directory:** `/`
+  - **Build command:** `python3 scripts/build_site.py`
+  - **Build output directory:** `dist`
   - **Root directory:** *(leave blank)*
 - Click **Save and Deploy**
 
@@ -63,14 +63,25 @@ Live in ~30 seconds.
 
 ## What gets shipped
 
-The `.gitignore` excludes the things you don't want public:
-- `scripts/_cache/` (downloaded TIGER zips and Census responses)
-- `.venv/` (your Python virtualenv)
-- `__pycache__/`, `.DS_Store`, etc.
+`scripts/build_site.py` wipes and recreates `dist/` and copies only an
+explicit allowlist into it:
 
-What's left in the repo: `index.html`, `styles.css`, `game.js`, `data/`,
-`scripts/build_data.py`, `README.md`, `SETUP.md`, `DEPLOY.md`. All
-shippable. Total deployed size: ~6.6 MB (6,871,407 bytes measured with `du -sb`, excluding `.git` and `scripts/`; about 6.3 MB of that is the 564 SVG outlines in `data/outlines/`).
+- `index.html`, `styles.css`, `game.js`, `_headers` (required; the build
+  exits non-zero if any is missing)
+- `favicon.svg` (only if present)
+- `data/*.json`
+- `data/outlines/*.svg`
+
+Everything else (`scripts/`, `tests/`, `.github/`, `*.md`, ...) stays out of
+the deployed site. The script prints the file count and total bytes (about
+6.9 MB, most of it the 564 SVG outlines). Run it locally with
+`python3 scripts/build_site.py` (or `--out some/dir`); `dist/` is gitignored.
+If you add a new file the site needs, add it to the allowlist in the script.
+
+**Updating the Pages dashboard:** the build command and output directory
+must be changed by hand in the Cloudflare dashboard (Pages project →
+Settings → Builds). Until then the old config (blank build command, output
+directory `/`) keeps working, but it still publishes the whole repo.
 
 ## Caching and security headers
 
