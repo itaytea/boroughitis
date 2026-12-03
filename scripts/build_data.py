@@ -17,6 +17,7 @@ from __future__ import annotations
 import io
 import json
 import math
+import shutil
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -27,6 +28,8 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.ops import unary_union
+
+from atomic_io import swap_directory, write_text_atomic
 
 # --- config ---------------------------------------------------------------
 
@@ -160,7 +163,7 @@ def write_svg(path: Path, d: str) -> None:
         f'<path d="{d}" fill="currentColor" stroke="currentColor" '
         f'stroke-width="0.5" stroke-linejoin="round"/></svg>'
     )
-    path.write_text(svg)
+    path.write_text(svg, encoding="utf-8")
 
 
 # --- main pipeline --------------------------------------------------------
@@ -257,11 +260,18 @@ def build():
           f"{sum(len(v) for v in borders_by_idx.values()) / len(records):.1f}")
 
     print("[5/6] writing SVG outlines")
+    # Write into a sibling temp dir, then swap it in so outlines for removed
+    # munis disappear and a crash never leaves a half-written set.
+    tmp_outlines = OUTLINES_DIR.with_name(".outlines.tmp")
+    if tmp_outlines.exists():
+        shutil.rmtree(tmp_outlines)
+    tmp_outlines.mkdir(parents=True)
     for r in records:
         geom = r["_geom"]
         bbox = geom.bounds
         d = polygon_to_svg_path(geom, bbox)
-        write_svg(OUTLINES_DIR / f"{r['id']}.svg", d)
+        write_svg(tmp_outlines / f"{r['id']}.svg", d)
+    swap_directory(tmp_outlines, OUTLINES_DIR)
 
     print("[6/6] deriving county adjacency + writing JSON")
     # Two counties are adjacent if any of their munis border each other.
@@ -290,16 +300,17 @@ def build():
         })
 
     out_munis.sort(key=lambda m: m["name"])
-    (DATA_DIR / "municipalities.json").write_text(
-        json.dumps(out_munis, indent=2)
+    write_text_atomic(
+        DATA_DIR / "municipalities.json", json.dumps(out_munis, indent=2)
     )
 
     counties_out = {c: sorted(list(adj)) for c, adj in county_adj.items()}
     # Ensure all 21 counties present, even those with no neighbors (none in NJ).
     for c in NJ_COUNTY_NAMES.values():
         counties_out.setdefault(c, [])
-    (DATA_DIR / "counties.json").write_text(
-        json.dumps(counties_out, indent=2, sort_keys=True)
+    write_text_atomic(
+        DATA_DIR / "counties.json",
+        json.dumps(counties_out, indent=2, sort_keys=True),
     )
 
     print(f"\nDONE. {len(out_munis)} municipalities, "
