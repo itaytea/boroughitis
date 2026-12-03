@@ -90,6 +90,7 @@ def test_share_label_and_shared_note(page: Page, site_url: str):
     expect(btn).to_have_attribute("aria-label", "Share result")
     btn.click()
     expect(page.locator("#note")).to_have_text("Shared!")
+    expect(page.locator("#sr-status")).to_have_text("Shared!")
 
     shared = page.evaluate("window.__shared")
     assert len(shared) == 1
@@ -98,5 +99,5 @@ def test_share_label_and_shared_note(page: Page, site_url: str):
 
 def test_single_live_region(page: Page, site_url: str):
     page.goto(site_url)
-    expect(page.locator("#note")).to_have_attribute("aria-live", "polite")
+    expect(page.locator("#sr-status")).to_have_attribute("aria-live", "polite")
     assert page.locator("[aria-live], [role=status]").count() == 1

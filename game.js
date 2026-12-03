@@ -390,6 +390,8 @@ function renderDatalist() {
 
 function setNote(text) {
   document.getElementById("note").textContent = text || "";
+  // #sr-status is the page's single live region; route notes through it too.
+  if (text) announce(text);
 }
 
 function showEndState(state, answer) {
