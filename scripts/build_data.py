@@ -28,6 +28,8 @@ import pandas as pd
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.ops import unary_union
 
+from atomic_io import swap_directory, write_text_atomic
+
 # --- config ---------------------------------------------------------------
 
 REPO = Path(__file__).resolve().parent.parent
@@ -160,7 +162,7 @@ def write_svg(path: Path, d: str) -> None:
         f'<path d="{d}" fill="currentColor" stroke="currentColor" '
         f'stroke-width="0.5" stroke-linejoin="round"/></svg>'
     )
-    path.write_text(svg)
+    path.write_text(svg, encoding="utf-8")
 
 
 # --- main pipeline --------------------------------------------------------
