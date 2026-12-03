@@ -390,6 +390,8 @@ function renderDatalist() {
 
 function setNote(text) {
   document.getElementById("note").textContent = text || "";
+  // #sr-status is the page's single live region; route notes through it too.
+  if (text) announce(text);
 }
 
 function showEndState(state, answer) {
@@ -481,11 +483,15 @@ function dirEmoji(deg) {
 }
 
 function setupShare(state, answer, puzzleNum) {
-  document.getElementById("share-btn").addEventListener("click", async () => {
+  const btn = document.getElementById("share-btn");
+  btn.setAttribute("aria-label", navigator.share ? "Share result" : "Copy result to clipboard");
+  btn.addEventListener("click", async () => {
     const text = shareGrid(state, answer, puzzleNum);
+    const url = location.origin + location.pathname;
     if (navigator.share) {
       try {
-        await navigator.share({ text, url: location.href });
+        await navigator.share({ text, url });
+        setNote("Shared!");
         return;
       } catch (err) {
         if (err && err.name === "AbortError") return; // user dismissed the sheet
@@ -493,7 +499,7 @@ function setupShare(state, answer, puzzleNum) {
       }
     }
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(`${text}\n${url}`);
       setNote("Copied to clipboard!");
     } catch {
       setNote(text);
